@@ -1,0 +1,21 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin - Vidya Tuition Centre</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#EEF2F6;color:#0F1B2A;padding:16px}.w{max-width:720px;margin:0 auto}h1{font-size:20px;color:#1B3A63}
+.card{background:#fff;border:1px solid #D5DBE3;border-radius:14px;padding:16px;margin-bottom:14px}h2{font-size:15px;margin:0 0 10px}
+input,select,button{font:inherit;padding:10px;border-radius:10px;border:1px solid #C5CDD8;width:100%;margin-bottom:8px}button{background:#1B3A63;color:#fff;border:0;font-weight:600;cursor:pointer}button.s{background:#fff;color:#1B3A63;border:1px solid #1B3A63;width:auto;margin:0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid #E6EAF0;padding:8px 0;font-size:13px;word-break:break-all}#m{font-size:13px;min-height:18px;margin:6px 0}code{background:#EEF2F6;padding:2px 6px;border-radius:6px}</style></head><body><div class="w">
+<h1>Admin panel</h1><div id="m" role="status"></div>
+<div class="card"><h2>Upload notes / PYQ / images</h2>
+<select id="fold"><option value="free">free/ (visible to every logged-in student, demo)</option><option value="paid">paid/ (only students with an access code)</option></select>
+<input id="path" placeholder="e.g. seba/class10/science/ch1-notes.pdf"><input type="file" id="file"><button id="up">Upload</button>
+<p style="font-size:12px;margin:0">Use it in the site as <code>/api/file?key=paid/seba/class10/science/ch1-notes.pdf</code> (put this in the chapter's <code>notes</code> field). Max 100 MB.</p></div>
+<div class="card"><h2>Student access code (after Rs 149 payment)</h2><input id="days" type="number" value="365" min="1" max="800"><button id="gen">Generate one-time code</button><div id="code" style="font-size:20px;font-weight:700;letter-spacing:.08em"></div></div>
+<div class="card"><h2>Uploaded files</h2><button class="s" id="ref">Refresh</button><div id="list"></div></div>
+<button id="out" class="s" style="margin-top:6px">Log out</button></div>
+<script>
+const $=i=>document.getElementById(i),say=t=>$('m').textContent=t;
+const api=async(u,o)=>{const r=await fetch(u,o);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Error '+r.status);return d};
+async function list(){const l=$('list');l.textContent='';try{const d=await api('/api/admin/list');if(!d.files.length)l.textContent='No files yet.';d.files.forEach(f=>{const r=document.createElement('div');r.className='row';const s=document.createElement('span');s.textContent=f.key+' ('+Math.round(f.size/1024)+' KB)';const b=document.createElement('button');b.className='s';b.textContent='Delete';b.onclick=async()=>{if(!confirm('Delete '+f.key+'?'))return;try{await api('/api/admin/file?key='+encodeURIComponent(f.key),{method:'DELETE'});say('Deleted');list()}catch(e){say(e.message)}};r.append(s,b);l.append(r)})}catch(e){say(e.message)}}
+$('up').onclick=async()=>{const f=$('file').files[0],p=$('path').value.trim().replace(/^\/+/,'');if(!f||!p)return say('Choose a file and type a path');const key=$('fold').value+'/'+p;say('Uploading...');try{await api('/api/admin/upload?key='+encodeURIComponent(key),{method:'PUT',body:f});say('Uploaded: '+key);$('file').value='';list()}catch(e){say(e.message)}};
+$('gen').onclick=async()=>{try{const d=await api('/api/admin/code',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({days:+$('days').value})});$('code').textContent=d.code;say('Code valid for '+d.days+' days, works once. Send it to the student.')}catch(e){say(e.message)}};
+$('ref').onclick=list;$('out').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location.href='/'};list();
+</script></body></html>
